@@ -208,44 +208,71 @@ BEGIN {
 
 # This block is executed for each line of input.
 {
-    # If we have filters, we need to process them first
-    if (filter_count > 0) {
-        # Store all lines and their values for filtering
-        lines[NR] = $0;
+    # Auto-detect delimiter on first line when no -i was specified
+    if (autodetect && NR == 1) {
+        detected = "";
+        if (index($0, "\t") > 0) { detected = "\t" }
+        else if (index($0, ",") > 0) { detected = "," }
+        else if (index($0, "|") > 0) { detected = "|" }
 
-        # Just store lines for later processing in END block
-        # All filtering logic is now handled in the END block
+        if (detected != "") {
+            FS = detected;
+            if (!odelim) OFS = detected;
+            $0 = $0;  # re-split with new FS
+        } else {
+            pad = 1;
+        }
+        autodetect = 0;
+    }
+
+    if (filter_count > 0) {
+        lines[NR] = $0;
     } else {
-        # No filters, process immediately for output
         process_output();
     }
 }
 
-# Function to process and print output
+# Function to process and print output (or buffer for alignment)
 function process_output() {
-    # Loop through the desired output items (column numbers or string literals).
-    for (i = 1; i <= output_count; i++) {
-        item_spec = output_specs[i]; # Get the current item specification
-
-        # Check if the item_spec is for a string literal (starts with "str:")
-        if (substr(item_spec, 1, 4) == "str:") {
-            # Extract the literal string by removing the "str:" prefix
-            string_to_insert = substr(item_spec, 5);
-            printf "%s", string_to_insert;
-        } else {
-            # Otherwise, assume it's a column number.
-            # Convert to number to ensure awk treats it as a field index.
-            col_num = item_spec + 0;
-            printf "%s", $col_num;
+    if (pad) {
+        buf_rows++;
+        for (i = 1; i <= output_count; i++) {
+            item_spec = output_specs[i];
+            if (substr(item_spec, 1, 4) == "str:") {
+                val = substr(item_spec, 5);
+            } else {
+                val = $(item_spec + 0);
+            }
+            buf[buf_rows, i] = val;
+            len = length(val);
+            if (len > max_w[i]) max_w[i] = len;
         }
-
-        # If it's not the last item in the sequence, print the output separator.
-        if (i < output_count) {
-            printf OFS;
+    } else {
+        for (i = 1; i <= output_count; i++) {
+            item_spec = output_specs[i];
+            if (substr(item_spec, 1, 4) == "str:") {
+                printf "%s", substr(item_spec, 5);
+            } else {
+                printf "%s", $(item_spec + 0);
+            }
+            if (i < output_count) printf OFS;
         }
+        printf "\n";
     }
-    # After all items for the current line are printed, print a newline.
-    printf "\n";
+}
+
+# Flush buffered rows with column alignment
+function flush_buffer() {
+    for (r = 1; r <= buf_rows; r++) {
+        for (i = 1; i <= output_count; i++) {
+            if (i < output_count) {
+                printf "%-*s  ", max_w[i], buf[r, i];
+            } else {
+                printf "%s", buf[r, i];
+            }
+        }
+        printf "\n";
+    }
 }
 
 # END block processes filters and outputs the filtered results
@@ -339,17 +366,18 @@ END {
             }
         }
     }
+
+    # Flush buffered rows with alignment if pad mode was active
+    if (pad && buf_rows > 0) {
+        flush_buffer();
+    }
 }
 EOF
 
 # --- Script Execution ---
-# Execute the awk command, passing the variables.
-# The logic remains the same, but the variables are now set by getopts.
+# When no -i is specified, auto-detect the delimiter from the first line of input.
 if [ -n "$INPUT_DELIMITER_ARG" ]; then
-    # If a custom input delimiter was provided, use it with the -F option.
-    awk -v cols="$COLUMNS_ARG" -v odelim="$OUTPUT_DELIMITER_ARG" -F"$INPUT_DELIMITER_ARG" "$AWK_PROGRAM"
+    awk -v cols="$COLUMNS_ARG" -v odelim="$OUTPUT_DELIMITER_ARG" -v autodetect=0 -F"$INPUT_DELIMITER_ARG" "$AWK_PROGRAM"
 else
-    # If no input delimiter was provided, run awk without the -F option.
-    # It will default to splitting on whitespace.
-    awk -v cols="$COLUMNS_ARG" -v odelim="$OUTPUT_DELIMITER_ARG" "$AWK_PROGRAM"
+    awk -v cols="$COLUMNS_ARG" -v odelim="$OUTPUT_DELIMITER_ARG" -v autodetect=1 "$AWK_PROGRAM"
 fi

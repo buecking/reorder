@@ -27,6 +27,19 @@ fun project_with_del -i "," 1,3
 fun project_with_in_out_del  -i "," -o "|" 1,3
 fun restrict_max max:1,2,3
 fun restrict_max_formatting max:2,1,2,3
-fun project_min min:2,1,2,3,4
+fun project_min min:3,1,2,3,4
 fun project_eq eq:apple
+
+# Test auto-aligned output with whitespace-columnar input
+fun_with () {
+    local tf=$1; shift
+    local name=$1; shift
+    local actual=/tmp/$name
+    local expected="test-data/expected.$name"
+    cat $tf | ./reorder "$@" > $actual
+    test -f  $expected || { cat $actual && cp $actual $expected ;}
+    diff -u $expected $actual
+}
+
+fun_with test-data/accuracy.txt aligned_reorder 1,3,2,4
 PASS=0

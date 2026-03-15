@@ -1,11 +1,11 @@
-name,category,quantity,price,description	#
-	apples,fruit,3,2.50,fresh
-	bananas,fruit,6,1.20,ripe
-	carrots,vegetable,2,0.80,organic
-	chicken,meat,1,8.99,frozen
-	eggs,dairy,12,3.25,free-range
-	flour,pantry,5,4.50,all-purpose
-	garlic,vegetable,3,0.75,fresh
-	honey,pantry,1,6.99,raw
-cream,frozen,1,5.49,vanilla	ice
-	juice,beverage,2,3.99,orange
+category,# name
+fruit,apples
+fruit,bananas
+vegetable,carrots
+meat,chicken
+dairy,eggs
+pantry,flour
+vegetable,garlic
+pantry,honey
+frozen,ice cream
+beverage,juice
